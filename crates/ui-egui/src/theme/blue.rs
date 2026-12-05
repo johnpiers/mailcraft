@@ -3,13 +3,15 @@
 //! The dark theme's three styles: neutral greys (the default, #1242), the blue-tinted greys the
 //! dark theme had before them (#1384), and Slate, a lighter blue-grey (#1203). The greys differ,
 //! and Slate also brightens the status colours to read on them. Each accent has a row of its own
-//! for each style, checked by `theme_contrast_tests.rs` like the others. In high contrast Slate
-//! is drawn the same as Blue grey.
+//! for each style, checked by `theme_contrast_tests.rs` like the others. Slate has greys of its
+//! own in high contrast too. The owner's own themes (`user_theme.rs`) are further styles, read
+//! from files.
 
 use egui::{Color32, Stroke};
 
 use super::Tokens;
 use super::accent::{Accent, AccentInk, DEFAULT_CUSTOM_COLOR, custom_ink};
+use super::user_theme::{self, Base, Rows, UserTheme};
 
 fn hex(v: u32) -> Color32 {
     Color32::from_rgb((v >> 16) as u8, (v >> 8) as u8, v as u8)
@@ -25,11 +27,19 @@ pub enum DarkStyle {
     Blue,
     /// A mid-tone blue-grey, lighter than the other two.
     Slate,
+    /// One of the owner's theme files: its place in [`user_theme::registry`].
+    User(u8),
 }
 
 impl DarkStyle {
-    /// In picker order.
+    /// The styles the program has, in picker order.
     pub const ALL: [DarkStyle; 3] = [DarkStyle::Neutral, DarkStyle::Blue, DarkStyle::Slate];
+
+    /// Every style the owner can pick, in picker order: the program's, then their theme files.
+    pub fn all() -> Vec<DarkStyle> {
+        let mine = (0..user_theme::registry().entries.len()).filter_map(|i| u8::try_from(i).ok()).map(DarkStyle::User);
+        DarkStyle::ALL.into_iter().chain(mine).collect()
+    }
 
     /// The value used in `ui.json` and by the `ui.darkStyle` command.
     pub fn code(self) -> &'static str {
@@ -37,11 +47,12 @@ impl DarkStyle {
             DarkStyle::Neutral => "neutral",
             DarkStyle::Blue => "blue",
             DarkStyle::Slate => "slate",
+            DarkStyle::User(i) => user_theme::registry().entries.get(usize::from(i)).map_or("neutral", |e| e.code),
         }
     }
 
     pub fn from_code(code: &str) -> Option<DarkStyle> {
-        DarkStyle::ALL.into_iter().find(|s| s.code().eq_ignore_ascii_case(code.trim()))
+        DarkStyle::all().into_iter().find(|s| s.code().eq_ignore_ascii_case(code.trim()))
     }
 
     /// The English name (translated with `tl!` where shown).
@@ -50,6 +61,7 @@ impl DarkStyle {
             DarkStyle::Neutral => "Neutral grey",
             DarkStyle::Blue => "Blue grey",
             DarkStyle::Slate => "Slate",
+            DarkStyle::User(i) => user_theme::registry().entries.get(usize::from(i)).map_or("Theme", |e| e.name),
         }
     }
 }
@@ -132,6 +144,10 @@ impl Tokens {
     pub fn build_dark_choice(style: DarkStyle, accent: Accent, custom: Option<egui::Color32>, high_contrast: bool) -> Tokens {
         match style {
             DarkStyle::Neutral => Tokens::build_choice(true, accent, custom, high_contrast),
+            DarkStyle::User(i) => match user_theme::registry().entries.get(usize::from(i)) {
+                Some(entry) => Tokens::build_user(&entry.theme, accent, custom, high_contrast),
+                None => Tokens::build_choice(true, accent, custom, high_contrast),
+            },
             DarkStyle::Blue | DarkStyle::Slate => {
                 let slate = style == DarkStyle::Slate;
                 let base = if slate { Tokens::dark_slate() } else { Tokens::dark_blue() };
@@ -156,6 +172,27 @@ impl Tokens {
                 tokens
             }
         }
+    }
+
+    /// The tokens for one of the owner's themes in `accent`. High contrast draws it as the
+    /// theme's base is drawn in high contrast, since a theme file sets only the normal colours;
+    /// the title bar and tab strip are the theme's own colours.
+    pub fn build_user(theme: &UserTheme, accent: Accent, custom: Option<egui::Color32>, high_contrast: bool) -> Tokens {
+        let base = theme.tokens();
+        let base = match (high_contrast, theme.base) {
+            (false, _) => base,
+            (true, Base::Neutral) => base.high_contrast(),
+            (true, Base::Blue) => base.high_contrast().high_contrast_blue(),
+        };
+        let ink = match accent {
+            Accent::Custom => custom_ink(custom.unwrap_or(DEFAULT_CUSTOM_COLOR), &base),
+            a => match theme.accents {
+                Rows::Neutral => a.ink(true, high_contrast, custom),
+                Rows::Blue => a.ink_on_blue(high_contrast, custom),
+                Rows::Slate => a.ink_on_slate(high_contrast, custom),
+            },
+        };
+        base.with_accent(ink)
     }
 
     /// The dark palette in blue-tinted greys: one cool ramp, window to folder pane to list to

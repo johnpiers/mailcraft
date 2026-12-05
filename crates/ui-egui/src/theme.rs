@@ -10,9 +10,7 @@ use mailcraft_model::rich::Built;
 mod accent;
 mod blue;
 mod classic;
-// Not used by the interface yet: the next step lists its themes in the Dark theme picker.
-#[allow(dead_code)]
-mod user_theme;
+pub(crate) mod user_theme;
 pub use accent::{
     Accent, AccentInk, DEFAULT_CUSTOM_COLOR, black_or_white_on, color_option, hex_string, lenient_bool, parse_color_value, parse_hex_color,
 };

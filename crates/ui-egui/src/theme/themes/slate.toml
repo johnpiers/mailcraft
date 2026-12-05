@@ -5,6 +5,10 @@ name = "Slate"
 # starting palette's; any colour left out keeps it.
 base = "blue"
 
+# The accent colours (blue, teal, violet, graphite) fitted to these greys: "neutral", "blue" or
+# "slate". Left out, they follow the base.
+accents = "slate"
+
 [colours]
 # The window: title bar, tab strip, module bar, status bar, and what shows between the panes.
 title_bar = "#252A34"

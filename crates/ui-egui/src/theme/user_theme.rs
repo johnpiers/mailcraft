@@ -19,11 +19,22 @@ pub enum Base {
     Blue,
 }
 
-/// A theme file that has been read and checked: a name, a base and the colours it sets.
+/// Which of the program's rows of accent colours (blue, teal, violet, graphite and the custom
+/// colour) suit a theme's greys.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Rows {
+    Neutral,
+    Blue,
+    Slate,
+}
+
+/// A theme file that has been read and checked: a name, a base, the accent rows and the colours
+/// it sets.
 #[derive(Clone, Debug)]
 pub struct UserTheme {
     pub name: String,
     pub base: Base,
+    pub accents: Rows,
     colours: Vec<(&'static str, Color32)>,
 }
 
@@ -111,7 +122,7 @@ impl UserTheme {
         let table: toml::Table = text.parse().map_err(|e: toml::de::Error| vec![format!("not valid TOML: {e}")])?;
         let mut problems = Vec::new();
         for key in table.keys() {
-            if !["name", "base", "colours"].contains(&key.as_str()) {
+            if !["name", "base", "accents", "colours"].contains(&key.as_str()) {
                 problems.push(format!("unknown setting `{key}`"));
             }
         }
@@ -128,6 +139,19 @@ impl UserTheme {
             Some(other) => {
                 problems.push(format!("`base` is neutral or blue, not `{other}`"));
                 Base::Blue
+            }
+        };
+        let accents = match table.get("accents").and_then(|v| v.as_str()).map(|s| s.trim().to_ascii_lowercase()).as_deref() {
+            None => match base {
+                Base::Neutral => Rows::Neutral,
+                Base::Blue => Rows::Blue,
+            },
+            Some("neutral") => Rows::Neutral,
+            Some("blue") => Rows::Blue,
+            Some("slate") => Rows::Slate,
+            Some(other) => {
+                problems.push(format!("`accents` is neutral, blue or slate, not `{other}`"));
+                Rows::Blue
             }
         };
         let mut colours = Vec::new();
@@ -147,7 +171,7 @@ impl UserTheme {
             }
             Some(_) => problems.push("`colours` is a table of `name = \"#rrggbb\"` lines".into()),
         }
-        if problems.is_empty() { Ok(UserTheme { name, base, colours }) } else { Err(problems) }
+        if problems.is_empty() { Ok(UserTheme { name, base, accents, colours }) } else { Err(problems) }
     }
 
     /// The palette: the base with this theme's colours set, and the colours that follow from
@@ -189,17 +213,103 @@ impl UserTheme {
 /// The theme files in `dir` (those ending in `.toml`, by name), each read and checked; a file
 /// that has a problem is returned with the list of them, so the owner can be told.
 #[cfg(not(target_arch = "wasm32"))]
-pub fn load_dir(dir: &std::path::Path) -> Vec<Result<UserTheme, (std::path::PathBuf, Vec<String>)>> {
+pub fn load_dir(dir: &std::path::Path) -> Vec<(std::path::PathBuf, Result<UserTheme, Vec<String>>)> {
     let Ok(entries) = std::fs::read_dir(dir) else { return Vec::new() };
     let mut files: Vec<_> = entries.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "toml")).collect();
     files.sort();
     files
         .into_iter()
-        .map(|path| match std::fs::read_to_string(&path) {
-            Ok(text) => UserTheme::parse(&text).map_err(|problems| (path, problems)),
-            Err(e) => Err((path, vec![format!("cannot be read: {e}")])),
+        .map(|path| {
+            let theme = match std::fs::read_to_string(&path) {
+                Ok(text) => UserTheme::parse(&text),
+                Err(e) => Err(vec![format!("cannot be read: {e}")]),
+            };
+            (path, theme)
         })
         .collect()
+}
+
+/// The folder the owner's theme files are in: `MAILCRAFT_THEMES` when it is set, otherwise
+/// `themes` in the settings folder (`$XDG_CONFIG_HOME/mailcraft` or `~/.config/mailcraft`, on
+/// Windows `%APPDATA%\MailCraft`, on macOS `~/Library/Application Support/MailCraft`).
+#[cfg(not(target_arch = "wasm32"))]
+#[cfg_attr(test, allow(dead_code))]
+pub fn theme_dir() -> Option<std::path::PathBuf> {
+    use std::path::PathBuf;
+    if let Some(dir) = std::env::var_os("MAILCRAFT_THEMES").filter(|d| !d.is_empty()) {
+        return Some(PathBuf::from(dir));
+    }
+    let settings = if cfg!(target_os = "macos") {
+        std::env::var_os("HOME").map(|h| PathBuf::from(h).join("Library/Application Support/MailCraft"))
+    } else if cfg!(windows) {
+        std::env::var_os("APPDATA").map(|a| PathBuf::from(a).join("MailCraft"))
+    } else {
+        std::env::var_os("XDG_CONFIG_HOME")
+            .filter(|d| !d.is_empty())
+            .map(PathBuf::from)
+            .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
+            .map(|c| c.join("mailcraft"))
+    };
+    settings.map(|d| d.join("themes"))
+}
+
+/// A theme file that was read: the code it is saved under (`user:` and the file's name without
+/// `.toml`) and its name as the picker shows it. Both live as long as the program.
+#[derive(Debug)]
+pub struct Entry {
+    pub code: &'static str,
+    pub name: &'static str,
+    pub theme: UserTheme,
+}
+
+/// The owner's themes, in the order of their file names, and the files that could not be read.
+#[derive(Debug, Default)]
+pub struct Registry {
+    pub entries: Vec<Entry>,
+    pub problems: Vec<(std::path::PathBuf, Vec<String>)>,
+}
+
+/// The most themes the picker lists.
+const MOST: usize = 200;
+
+/// Reads the theme files of `dir` into a registry.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn build_registry(dir: Option<&std::path::Path>) -> Registry {
+    let mut registry = Registry::default();
+    for (path, theme) in dir.map(load_dir).unwrap_or_default() {
+        match theme {
+            Ok(theme) if registry.entries.len() < MOST => {
+                let stem = path.file_stem().map(|s| s.to_string_lossy().to_lowercase()).unwrap_or_default();
+                registry.entries.push(Entry {
+                    code: Box::leak(format!("user:{stem}").into_boxed_str()),
+                    name: Box::leak(theme.name.clone().into_boxed_str()),
+                    theme,
+                });
+            }
+            Ok(_) => registry.problems.push((path, vec![format!("only the first {MOST} themes are used")])),
+            Err(problems) => registry.problems.push((path, problems)),
+        }
+    }
+    for (path, problems) in &registry.problems {
+        log::warn!("theme file {}: {}", path.display(), problems.join("; "));
+    }
+    registry
+}
+
+/// The owner's themes, read from the themes folder the first time they are asked for. (Under
+/// test, and in the browser, there are none.)
+pub fn registry() -> &'static Registry {
+    static REGISTRY: std::sync::OnceLock<Registry> = std::sync::OnceLock::new();
+    REGISTRY.get_or_init(|| {
+        #[cfg(all(not(test), not(target_arch = "wasm32")))]
+        {
+            build_registry(theme_dir().as_deref())
+        }
+        #[cfg(any(test, target_arch = "wasm32"))]
+        {
+            Registry::default()
+        }
+    })
 }
 
 #[cfg(test)]
@@ -247,8 +357,30 @@ mod tests {
         std::fs::write(dir.path().join("notes.txt"), "not a theme").unwrap();
         let found = load_dir(dir.path());
         assert_eq!(found.len(), 2);
-        assert_eq!(found[0].as_ref().unwrap().name, "Slate");
-        assert!(found[1].as_ref().unwrap_err().1[0].contains("nope"));
+        assert_eq!(found[0].1.as_ref().unwrap().name, "Slate");
+        assert!(found[1].1.as_ref().unwrap_err()[0].contains("nope"));
         assert!(load_dir(&dir.path().join("missing")).is_empty());
+    }
+
+    #[test]
+    fn the_registry_names_a_theme_by_its_file_and_keeps_the_bad_files_apart() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("My-Slate.toml"), SLATE).unwrap();
+        std::fs::write(dir.path().join("bad.toml"), "name = \"Bad\"\nbase = \"pink\"\n").unwrap();
+        let registry = build_registry(Some(dir.path()));
+        assert_eq!(registry.entries.len(), 1);
+        assert_eq!((registry.entries[0].code, registry.entries[0].name), ("user:my-slate", "Slate"));
+        assert_eq!(registry.problems.len(), 1);
+        assert!(build_registry(None).entries.is_empty());
+    }
+
+    #[test]
+    fn the_accent_rows_follow_the_base_unless_the_file_says() {
+        let rows = |text: &str| UserTheme::parse(text).unwrap().accents;
+        assert_eq!(rows("name = \"A\"\n"), Rows::Blue);
+        assert_eq!(rows("name = \"A\"\nbase = \"neutral\"\n"), Rows::Neutral);
+        assert_eq!(rows("name = \"A\"\naccents = \"slate\"\n"), Rows::Slate);
+        assert!(UserTheme::parse("name = \"A\"\naccents = \"red\"\n").is_err());
+        assert_eq!(UserTheme::parse(SLATE).unwrap().accents, Rows::Slate);
     }
 }

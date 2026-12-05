@@ -911,7 +911,7 @@ fn options(app: &mut MailApp, ui: &mut Ui, t: &Tokens) {
     row(ui, tl!("Dark theme"), |ui| {
         let cur = app.ui.dark_style;
         let combo = egui::ComboBox::from_id_salt("opt_dark_style").selected_text(tl!(cur.label())).show_ui(ui, |ui| {
-            for s in crate::theme::DarkStyle::ALL {
+            for s in crate::theme::DarkStyle::all() {
                 if ui.selectable_label(s == cur, tl!(s.label())).clicked() {
                     let _ = app.run("ui.darkStyle", json!({"value": s.code()}));
                 }

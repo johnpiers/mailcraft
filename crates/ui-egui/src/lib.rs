@@ -3306,7 +3306,7 @@ impl MailApp {
                     self.ui.dark_style = style;
                     Ok(json!({"value": style.code()}))
                 }
-                None => Err("`value` is neutral or blue".into()),
+                None => Err("`value` is neutral, blue or slate, or `user:` and the name of a theme file".into()),
             },
             "ui.language" => {
                 let code = s("language").unwrap_or_default();
