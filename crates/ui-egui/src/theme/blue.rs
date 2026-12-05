@@ -51,6 +51,14 @@ impl DarkStyle {
         }
     }
 
+    /// What the picker says of a style of the owner's that falls short of the contrast rules.
+    pub fn note(self) -> Option<&'static str> {
+        match self {
+            DarkStyle::User(i) => user_theme::registry().entries.get(usize::from(i)).and_then(|e| e.note),
+            _ => None,
+        }
+    }
+
     pub fn from_code(code: &str) -> Option<DarkStyle> {
         DarkStyle::all().into_iter().find(|s| s.code().eq_ignore_ascii_case(code.trim()))
     }

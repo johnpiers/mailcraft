@@ -366,3 +366,17 @@ fn row_unders() -> Vec<(bool, bool, Option<bool>, bool)> {
     }
     all
 }
+
+/// The rules `theme::contrast` holds the owner's theme files to are these tests' own.
+#[test]
+fn the_rules_a_theme_file_is_held_to_are_these() {
+    for (mode, t, high) in every_theme() {
+        let here: Vec<String> = wrong_pairs(&mode, &t, high).into_iter().map(|w| w.replacen(&format!(" ({mode})"), "", 1)).collect();
+        assert_eq!(here, super::contrast::failures(&t, high), "{mode}");
+    }
+    // A palette that fails is reported by both.
+    let mut bad = Tokens::build_dark_choice(super::DarkStyle::Slate, Accent::Blue, None, false);
+    bad.ribbon = Color32::from_rgb(0x70, 0x70, 0x70);
+    assert!(!wrong_pairs("bad", &bad, false).is_empty());
+    assert_eq!(wrong_pairs("bad", &bad, false).len(), super::contrast::failures(&bad, false).len());
+}

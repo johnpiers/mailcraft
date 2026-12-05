@@ -10,6 +10,7 @@ use mailcraft_model::rich::Built;
 mod accent;
 mod blue;
 mod classic;
+mod contrast;
 pub(crate) mod user_theme;
 pub use accent::{
     Accent, AccentInk, DEFAULT_CUSTOM_COLOR, black_or_white_on, color_option, hex_string, lenient_bool, parse_color_value, parse_hex_color,

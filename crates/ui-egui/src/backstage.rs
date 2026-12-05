@@ -912,7 +912,13 @@ fn options(app: &mut MailApp, ui: &mut Ui, t: &Tokens) {
         let cur = app.ui.dark_style;
         let combo = egui::ComboBox::from_id_salt("opt_dark_style").selected_text(tl!(cur.label())).show_ui(ui, |ui| {
             for s in crate::theme::DarkStyle::all() {
-                if ui.selectable_label(s == cur, tl!(s.label())).clicked() {
+                // A theme of the owner's that falls short of the contrast rules is marked, and says which.
+                let text = if s.note().is_some() { format!("{} (!)", tl!(s.label())) } else { tl!(s.label()).to_string() };
+                let mut item = ui.selectable_label(s == cur, text);
+                if let Some(note) = s.note() {
+                    item = item.on_hover_text(note);
+                }
+                if item.clicked() {
                     let _ = app.run("ui.darkStyle", json!({"value": s.code()}));
                 }
             }

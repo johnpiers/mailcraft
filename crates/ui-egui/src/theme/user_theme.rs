@@ -10,7 +10,7 @@
 
 use egui::{Color32, Stroke};
 
-use super::{Tokens, parse_hex_color};
+use super::{Accent, Tokens, contrast, parse_hex_color};
 
 /// The palette a theme file starts from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -254,12 +254,44 @@ pub fn theme_dir() -> Option<std::path::PathBuf> {
 }
 
 /// A theme file that was read: the code it is saved under (`user:` and the file's name without
-/// `.toml`) and its name as the picker shows it. Both live as long as the program.
+/// `.toml`) and its name as the picker shows it. Both live as long as the program. `contrast` is
+/// every rule of the interface's contrast the theme's colours fall short of, in each of the four
+/// accents; `note` says so in a few lines for the picker, and is None for a theme that passes.
 #[derive(Debug)]
 pub struct Entry {
     pub code: &'static str,
     pub name: &'static str,
     pub theme: UserTheme,
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub contrast: Vec<String>,
+    pub note: Option<&'static str>,
+}
+
+/// The contrast rules `theme` falls short of in the normal colours, with the accents it does so in
+/// named when it is not all four. (High contrast draws a theme as its base is drawn.)
+fn contrast_problems(theme: &UserTheme) -> Vec<String> {
+    let mut found: Vec<(String, Vec<&str>)> = Vec::new();
+    for (label, accent) in [("Blue", Accent::Blue), ("Teal", Accent::Teal), ("Violet", Accent::Violet), ("Graphite", Accent::Graphite)] {
+        for message in contrast::failures(&Tokens::build_user(theme, accent, None, false), false) {
+            match found.iter_mut().find(|(m, _)| *m == message) {
+                Some((_, accents)) => accents.push(label),
+                None => found.push((message, vec![label])),
+            }
+        }
+    }
+    found.into_iter().map(|(m, accents)| if accents.len() == 4 { m } else { format!("{m} ({})", accents.join(", ")) }).collect()
+}
+
+/// What the picker says of a theme that falls short: the first few rules, and how many more.
+fn note_of(problems: &[String]) -> Option<&'static str> {
+    if problems.is_empty() {
+        return None;
+    }
+    let mut text = format!("Falls short of the contrast rules:\n{}", problems.iter().take(4).map(|p| format!("• {p}")).collect::<Vec<_>>().join("\n"));
+    if problems.len() > 4 {
+        text.push_str(&format!("\n…and {} more (see mailcraft.log)", problems.len() - 4));
+    }
+    Some(Box::leak(text.into_boxed_str()))
 }
 
 /// The owner's themes, in the order of their file names, and the files that could not be read.
@@ -280,9 +312,15 @@ pub fn build_registry(dir: Option<&std::path::Path>) -> Registry {
         match theme {
             Ok(theme) if registry.entries.len() < MOST => {
                 let stem = path.file_stem().map(|s| s.to_string_lossy().to_lowercase()).unwrap_or_default();
+                let contrast = contrast_problems(&theme);
+                if !contrast.is_empty() {
+                    log::warn!("theme file {}: falls short of the contrast rules: {}", path.display(), contrast.join("; "));
+                }
                 registry.entries.push(Entry {
                     code: Box::leak(format!("user:{stem}").into_boxed_str()),
                     name: Box::leak(theme.name.clone().into_boxed_str()),
+                    note: note_of(&contrast),
+                    contrast,
                     theme,
                 });
             }
@@ -372,6 +410,22 @@ mod tests {
         assert_eq!((registry.entries[0].code, registry.entries[0].name), ("user:my-slate", "Slate"));
         assert_eq!(registry.problems.len(), 1);
         assert!(build_registry(None).entries.is_empty());
+        // Slate passes the contrast rules, as the program's own does.
+        assert!(registry.entries[0].contrast.is_empty() && registry.entries[0].note.is_none(), "{:?}", registry.entries[0].contrast);
+    }
+
+    /// A theme whose colours fall short is still listed, with the rules it misses.
+    #[test]
+    fn a_theme_that_misses_the_contrast_rules_says_which() {
+        let dir = tempfile::tempdir().unwrap();
+        let grey = SLATE.replace("ribbon = \"#3A4151\"", "ribbon = \"#707070\"");
+        assert_ne!(grey, SLATE);
+        std::fs::write(dir.path().join("grey.toml"), grey).unwrap();
+        let registry = build_registry(Some(dir.path()));
+        let entry = &registry.entries[0];
+        assert!(entry.contrast.iter().any(|p| p.starts_with("text on ribbon is")), "{:?}", entry.contrast);
+        let note = entry.note.expect("a note for the picker");
+        assert!(note.starts_with("Falls short of the contrast rules:") && note.contains("text on ribbon"), "{note}");
     }
 
     #[test]
