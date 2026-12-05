@@ -1,0 +1,58 @@
+# Slate: a mid-tone blue-grey dark theme. Colours only.
+name = "Slate"
+
+# The palette this one starts from: "neutral" or "blue". Every colour below replaces the
+# starting palette's; any colour left out keeps it.
+base = "blue"
+
+[colours]
+# The window: title bar, tab strip, module bar, status bar, and what shows between the panes.
+title_bar = "#252A34"
+tab_strip = "#252A34"
+nav = "#252A34"
+canvas = "#252A34"
+status_bar = "#252A34"
+
+# The folder pane, the scroll bars' groove and the File view's column.
+panel = "#2B313D"
+lane = "#2B313D"
+backstage_column = "#2B313D"
+
+# The message list, the reading pane and the input fields.
+surface = "#323846"
+input = "#323846"
+
+# The ribbon and the menus.
+ribbon = "#3A4151"
+menu = "#3A4151"
+
+hover = "#41495B"
+pressed = "#4D576B"
+
+border = "#454E61"
+border_strong = "#647089"
+border_faint = "#3A4252"
+rule = "#525C72"
+track = "#525C72"
+input_border = "#939FB4"
+
+text_dim = "#CBD2DF"
+text_disabled = "#9BA4B8"
+
+red = "#FF9494"
+green = "#72D49E"
+orange = "#F7B267"
+blue = "#8FB8FF"
+overdue = "#FFB3B3"
+icon_red = "#FF9494"
+icon_yellow = "#F2C65A"
+icon_green = "#72D49E"
+icon_purple = "#C6AEFF"
+
+selection = "#28364F"
+selection_unfocused = "#2D3544"
+selection_edge_unfocused = "#7A87A3"
+flagged_row = "#49353D"
+off_hours = "#2D3340"
+today = "#243654"
+pill_quiet = "#3C4455"
