@@ -1,9 +1,10 @@
 // SPDX-FileCopyrightText: MailCraft contributors
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The dark theme's two styles (#1384): neutral greys (the default, #1242) or the blue-tinted
-//! greys the dark theme had before them. Only the greys differ: the fixed colours (a flag, the
-//! categories, the calendars) are the same in both, and each accent has a row of its own for
-//! each style, checked by `theme_contrast_tests.rs` like the others.
+//! The dark theme's three styles: neutral greys (the default, #1242), the blue-tinted greys the
+//! dark theme had before them (#1384), and Slate, a lighter blue-grey (#1203). The greys differ,
+//! and Slate also brightens the status colours to read on them. Each accent has a row of its own
+//! for each style, checked by `theme_contrast_tests.rs` like the others. In high contrast Slate
+//! is drawn the same as Blue grey.
 
 use egui::{Color32, Stroke};
 
@@ -22,17 +23,20 @@ pub enum DarkStyle {
     Neutral,
     /// Greys with a cool, blue tint.
     Blue,
+    /// A mid-tone blue-grey, lighter than the other two.
+    Slate,
 }
 
 impl DarkStyle {
     /// In picker order.
-    pub const ALL: [DarkStyle; 2] = [DarkStyle::Neutral, DarkStyle::Blue];
+    pub const ALL: [DarkStyle; 3] = [DarkStyle::Neutral, DarkStyle::Blue, DarkStyle::Slate];
 
     /// The value used in `ui.json` and by the `ui.darkStyle` command.
     pub fn code(self) -> &'static str {
         match self {
             DarkStyle::Neutral => "neutral",
             DarkStyle::Blue => "blue",
+            DarkStyle::Slate => "slate",
         }
     }
 
@@ -45,6 +49,7 @@ impl DarkStyle {
         match self {
             DarkStyle::Neutral => "Neutral grey",
             DarkStyle::Blue => "Blue grey",
+            DarkStyle::Slate => "Slate",
         }
     }
 }
@@ -92,6 +97,28 @@ impl Accent {
             }
         }
     }
+
+    /// The accent's colours on the Slate greys. High contrast uses Blue grey's, as its greys do,
+    /// and a custom accent is worked out from `custom` against this palette.
+    pub fn ink_on_slate(self, high_contrast: bool, custom: Option<egui::Color32>) -> AccentInk {
+        let row = |a, at, oa, soft, st, sel, today| AccentInk {
+            accent: hex(a),
+            text: hex(at),
+            on_accent: hex(oa),
+            soft: hex(soft),
+            soft_text: hex(st),
+            selection: hex(sel),
+            today: hex(today),
+        };
+        match (self, high_contrast) {
+            (Accent::Blue, false) => row(0x7AB6FF, 0xA8D0FF, 0x08132B, 0x263B63, 0xDCEAFF, 0x28364F, 0x243654),
+            (Accent::Teal, false) => row(0x52E0CF, 0x8CECE0, 0x04201D, 0x184542, 0xD2F8F3, 0x1D363A, 0x1B3E44),
+            (Accent::Violet, false) => row(0xB8A8FF, 0xD2C8FF, 0x150C3D, 0x352C68, 0xE6E0FF, 0x2D2850, 0x312A60),
+            (Accent::Graphite, false) => row(0xB0BDCE, 0xD2DBE6, 0x0F1722, 0x343F50, 0xE6ECF2, 0x2B3442, 0x2E3848),
+            (Accent::Custom, false) => custom_ink(custom.unwrap_or(DEFAULT_CUSTOM_COLOR), &Tokens::dark_slate()),
+            (_, true) => self.ink_on_blue(true, custom),
+        }
+    }
 }
 
 impl Tokens {
@@ -105,13 +132,28 @@ impl Tokens {
     pub fn build_dark_choice(style: DarkStyle, accent: Accent, custom: Option<egui::Color32>, high_contrast: bool) -> Tokens {
         match style {
             DarkStyle::Neutral => Tokens::build_choice(true, accent, custom, high_contrast),
-            DarkStyle::Blue => {
-                let base = Tokens::dark_blue();
-                let base = if high_contrast { base.high_contrast().high_contrast_blue() } else { base };
-                match accent {
-                    Accent::Custom => base.with_accent(custom_ink(custom.unwrap_or(DEFAULT_CUSTOM_COLOR), &base)),
-                    a => base.with_accent(a.ink_on_blue(high_contrast, custom)),
+            DarkStyle::Blue | DarkStyle::Slate => {
+                let slate = style == DarkStyle::Slate;
+                let base = if slate { Tokens::dark_slate() } else { Tokens::dark_blue() };
+                let base = match (high_contrast, slate) {
+                    (true, true) => base.high_contrast().high_contrast_slate(),
+                    (true, false) => base.high_contrast().high_contrast_blue(),
+                    (false, _) => base,
+                };
+                let ink = match accent {
+                    Accent::Custom => custom_ink(custom.unwrap_or(DEFAULT_CUSTOM_COLOR), &base),
+                    a if slate => a.ink_on_slate(high_contrast, custom),
+                    a => a.ink_on_blue(high_contrast, custom),
+                };
+                let mut tokens = base.with_accent(ink);
+                // Slate's title bar and tab strip are a darker shade of the accent, so the text on
+                // them reads; high contrast keeps the window's own colour.
+                if slate && !high_contrast {
+                    let bar = slate_title_bar(tokens.accent, tokens.text);
+                    tokens.title_bar = bar;
+                    tokens.tab_strip = bar;
                 }
+                tokens
             }
         }
     }
@@ -177,6 +219,63 @@ impl Tokens {
         }
     }
 
+    /// The Slate palette: [`Tokens::dark_blue`] lifted to mid-tone greys, with lighter dim text
+    /// and status colours to read on them.
+    pub fn dark_slate() -> Tokens {
+        let mut t = Tokens::dark_blue();
+        let window = hex(0x252A34);
+        let panel = hex(0x2B313D);
+        let surface = hex(0x323846);
+        let ribbon = hex(0x3A4151);
+        let hover = hex(0x41495B);
+        let dim = hex(0xCBD2DF);
+        t.title_bar = window;
+        t.tab_strip = window;
+        t.nav = window;
+        t.canvas = window;
+        t.status_bar = window;
+        t.panel = panel;
+        t.lane = panel;
+        t.backstage_column = panel;
+        t.surface = surface;
+        t.input = surface;
+        t.ribbon = ribbon;
+        t.menu = ribbon;
+        t.hover = hover;
+        t.pressed = hex(0x4D576B);
+        t.border = hex(0x454E61);
+        t.border_strong = hex(0x647089);
+        t.border_faint = hex(0x3A4252);
+        t.rule = hex(0x525C72);
+        t.track = hex(0x525C72);
+        t.input_border = hex(0x939FB4);
+        t.field_edge = t.input_border;
+        t.ribbon_edge = Stroke::new(1.0, t.border);
+        t.text_dim = dim;
+        t.group_label = dim;
+        t.text_disabled = hex(0x9BA4B8);
+        t.red = hex(0xFF9494);
+        t.green = hex(0x72D49E);
+        t.orange = hex(0xF7B267);
+        t.blue = hex(0x8FB8FF);
+        t.overdue = hex(0xFFB3B3);
+        t.icon_red = hex(0xFF9494);
+        t.icon_yellow = hex(0xF2C65A);
+        t.icon_green = hex(0x72D49E);
+        t.icon_purple = hex(0xC6AEFF);
+        t.selection = hex(0x28364F);
+        t.selection_unfocused = hex(0x2D3544);
+        t.selection_edge_unfocused = hex(0x7A87A3);
+        t.flagged_row = hex(0x49353D);
+        t.off_hours = hex(0x2D3340);
+        t.today = hex(0x243654);
+        t.pill_quiet = hex(0x3C4455);
+        t.hover_subtle = hover.linear_multiply(0.6);
+        t.hover_nav = panel.lerp_to_gamma(hover, 0.7);
+        t.surface_sunken = surface.linear_multiply(0.55);
+        t
+    }
+
     /// The blue-tinted dark palette made stronger: the greys [`Tokens::high_contrast`] gives the
     /// neutral one, in the same cool ramp. Called on tokens that are already high contrast.
     pub(super) fn high_contrast_blue(mut self) -> Tokens {
@@ -221,4 +320,72 @@ impl Tokens {
         self.surface_sunken = surface.linear_multiply(0.55);
         self
     }
+
+    /// Slate made stronger: its own mid-tone greys, a notch deeper, with white text and firm
+    /// borders. Called on tokens that are already high contrast.
+    pub(super) fn high_contrast_slate(mut self) -> Tokens {
+        let window = hex(0x1C2029);
+        let panel = hex(0x20252F);
+        let surface = hex(0x262B37);
+        let ribbon = hex(0x2D3341);
+        let hover = hex(0x3C455A);
+        self.title_bar = window;
+        self.tab_strip = window;
+        self.nav = window;
+        self.canvas = window;
+        self.status_bar = window;
+        self.panel = panel;
+        self.lane = panel;
+        self.surface = surface;
+        self.input = surface;
+        self.ribbon = ribbon;
+        self.menu = ribbon;
+        self.text_dim = hex(0xE8ECF4);
+        self.group_label = hex(0xE8ECF4);
+        self.text_disabled = hex(0xA9B2C4);
+        self.border = hex(0xBDC7DA);
+        self.border_strong = hex(0xCDD5E3);
+        self.input_border = hex(0xC6CEDC);
+        self.field_edge = self.input_border;
+        self.rule = hex(0x7A86A0);
+        self.border_faint = hex(0x7A86A0);
+        self.ribbon_edge = Stroke::new(1.0, self.border);
+        self.hover = hover;
+        self.pressed = hex(0x535E75);
+        self.track = hex(0x66718A);
+        self.pill_quiet = hex(0x384052);
+        self.selection_unfocused = hex(0x2A3242);
+        self.selection_edge_unfocused = hex(0xB0BCD2);
+        self.flagged_row = hex(0x432E35);
+        self.red = hex(0xFFA3A3);
+        self.overdue = hex(0xFFBABA);
+        self.off_hours = hex(0x20252E);
+        self.backstage_column = panel;
+        self.ink_on_light = surface;
+        self.hover_subtle = hover.linear_multiply(0.6);
+        self.hover_nav = panel.lerp_to_gamma(hover, 0.7);
+        self.surface_sunken = surface.linear_multiply(0.55);
+        self
+    }
+}
+
+/// The accent darkened step by step, towards black, until `text` reads on it at 4.6:1: the colour
+/// of Slate's title bar and tab strip.
+fn slate_title_bar(accent: Color32, text: Color32) -> Color32 {
+    fn lum(c: Color32) -> f32 {
+        let channel = |v: u8| {
+            let v = f32::from(v) / 255.0;
+            if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
+        };
+        0.2126 * channel(c.r()) + 0.7152 * channel(c.g()) + 0.0722 * channel(c.b())
+    }
+    let ratio = |a: Color32, b: Color32| (lum(a).max(lum(b)) + 0.05) / (lum(a).min(lum(b)) + 0.05);
+    let mut bar = accent;
+    for step in 0_u8..=90 {
+        bar = accent.lerp_to_gamma(Color32::BLACK, f32::from(step) / 100.0);
+        if ratio(text, bar) >= 4.6 {
+            break;
+        }
+    }
+    bar
 }

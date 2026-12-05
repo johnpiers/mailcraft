@@ -906,7 +906,7 @@ fn options(app: &mut MailApp, ui: &mut Ui, t: &Tokens) {
             }
         });
     });
-    // The greys of the dark theme (#1384): neutral, or tinted blue as before #1242.
+    // The greys of the dark theme: neutral, tinted blue as before #1242 (#1384), or slate (#1203).
     let mut dark_style = egui::Rect::NOTHING;
     row(ui, tl!("Dark theme"), |ui| {
         let cur = app.ui.dark_style;
@@ -924,7 +924,9 @@ fn options(app: &mut MailApp, ui: &mut Ui, t: &Tokens) {
             info
         });
         dark_style = combo.response.rect;
-        combo.response.on_hover_text(tl!("The greys the dark theme is drawn in: neutral, or tinted blue. The light theme stays as it is."));
+        combo
+            .response
+            .on_hover_text(tl!("The greys the dark theme is drawn in: neutral, tinted blue, or the lighter slate. The light theme stays as it is."));
     });
     app.hit.add("optionDarkStyle", 0, dark_style);
     let mut animations = egui::Rect::NOTHING;

@@ -98,3 +98,56 @@ fn the_blue_style_is_the_palette_from_before() {
     // Neutral is what `Tokens::build` gives, as before.
     assert_eq!(Tokens::build_dark(DarkStyle::Neutral, Accent::Violet, true).canvas, Tokens::build(true, Accent::Violet, true).canvas);
 }
+
+/// Slate (#1203) is chosen by its code, is lighter than Blue grey, sets the greys it would
+/// otherwise inherit from it, and in high contrast is drawn the same as it.
+#[test]
+fn the_slate_style_is_a_lighter_blue_grey() {
+    assert_eq!(DarkStyle::from_code("slate"), Some(DarkStyle::Slate));
+    let mut a = app();
+    let ctx = egui::Context::default();
+    a.execute("ui.theme", json!({"value": "dark"})).unwrap();
+    a.execute("ui.darkStyle", json!({"value": "slate"})).unwrap();
+    let slate = shown(&mut a, &ctx);
+    assert_eq!(slate.canvas, Tokens::dark_slate().canvas);
+    assert_eq!(slate.accent, Accent::Blue.ink_on_slate(false, None).accent);
+
+    let (s, b) = (Tokens::dark_slate(), Tokens::dark_blue());
+    assert!(s.surface.r() > b.surface.r() && s.surface.b() > b.surface.b());
+    assert_ne!(s.track, b.track);
+    assert_ne!(s.border_faint, b.border_faint);
+    assert_ne!(s.selection_unfocused, b.selection_unfocused);
+    assert_ne!(s.selection_edge_unfocused, b.selection_edge_unfocused);
+
+    for accent in [Accent::Blue, Accent::Teal, Accent::Violet, Accent::Graphite] {
+        let slate = Tokens::build_dark(DarkStyle::Slate, accent, true);
+        let blue = Tokens::build_dark(DarkStyle::Blue, accent, true);
+        // High contrast keeps Slate's own mid-tone greys, lighter than Blue grey's, and its accent rows.
+        assert!(slate.surface.r() > blue.surface.r() && slate.canvas.r() > blue.canvas.r());
+        assert_eq!(slate.accent, blue.accent);
+    }
+}
+
+/// Slate's title bar and tab strip are the accent's own darker shade, with the text on them
+/// readable (4.5:1); the other styles, and Slate in high contrast, keep the window's colour.
+#[test]
+fn the_slate_title_bar_is_a_shade_of_the_accent_and_its_text_reads() {
+    fn lum(c: egui::Color32) -> f32 {
+        let channel = |v: u8| {
+            let v = f32::from(v) / 255.0;
+            if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
+        };
+        0.2126 * channel(c.r()) + 0.7152 * channel(c.g()) + 0.0722 * channel(c.b())
+    }
+    let ratio = |a: egui::Color32, b: egui::Color32| (lum(a).max(lum(b)) + 0.05) / (lum(a).min(lum(b)) + 0.05);
+    for accent in [Accent::Blue, Accent::Teal, Accent::Violet, Accent::Graphite] {
+        let t = Tokens::build_dark(DarkStyle::Slate, accent, false);
+        assert_eq!(t.title_bar, t.tab_strip);
+        assert_ne!(t.title_bar, t.canvas, "{accent:?}: the bar has the accent's shade");
+        assert!(ratio(t.text, t.title_bar) >= 4.5, "{accent:?}: text on the title bar is {:.2}", ratio(t.text, t.title_bar));
+        let hc = Tokens::build_dark(DarkStyle::Slate, accent, true);
+        assert_eq!(hc.title_bar, hc.canvas, "{accent:?}: high contrast keeps the window's colour");
+        let blue = Tokens::build_dark(DarkStyle::Blue, accent, false);
+        assert_eq!(blue.title_bar, blue.canvas, "{accent:?}: Blue grey is unchanged");
+    }
+}

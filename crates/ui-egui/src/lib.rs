@@ -990,7 +990,7 @@ pub struct UiState {
     /// as none and the default custom colour is used.
     #[serde(default, with = "theme::color_option")]
     pub custom_accent: Option<egui::Color32>,
-    /// The greys of the dark theme: neutral (the default) or tinted blue (#1384).
+    /// The greys of the dark theme: neutral (the default), tinted blue (#1384) or slate (#1203).
     pub dark_style: theme::DarkStyle,
     /// A message's body on a light page in the light theme's colours, as its sender made it, also
     /// when the window is dark: the reading pane and a message's own window, not its header.
@@ -1303,7 +1303,7 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "File › Options",
         r##"{"accent": "blue"|"teal"|"violet"|"graphite"|"custom"|"#rrggbb", "color"?: "#rrggbb"|[r, g, b]} — with "custom", "color" picks the colour of your own (without it, the one last picked is kept); "#rrggbb" as "accent" itself picks a custom colour straight away"##,
     ),
-    ("ui.darkStyle", "Dark Theme Style", "File › Options", r#"{"value": "neutral"|"blue"}"#),
+    ("ui.darkStyle", "Dark Theme Style", "File › Options", r#"{"value": "neutral"|"blue"|"slate"}"#),
     (
         "ui.lightMessages",
         "Messages on a Light Background",

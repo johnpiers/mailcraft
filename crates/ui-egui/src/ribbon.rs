@@ -2816,7 +2816,7 @@ pub fn show(app: &mut MailApp, ui: &mut Ui) {
         return;
     }
     let tab = describe(app);
-    band(app, ui, &tab, egui::Id::unique("ribbon"), 0);
+    band(app, ui, &tab, egui::Id::unique("ribbon"), 8);
 }
 
 pub(crate) fn show_attachment_window(app: &mut MailApp, ui: &mut Ui, window: u64, message: mailcraft_model::Id) -> bool {
@@ -3000,6 +3000,14 @@ fn band(app: &mut MailApp, ui: &mut Ui, tab: &Tab, id: egui::Id, left_inset: i8)
                 menu_contents(ui, app, Menu::RibbonLayout);
             });
         });
+    // Under a coloured strip, a band of the window's own colour keeps it clear of the panes.
+    if t.tab_strip != t.canvas {
+        egui::Panel::top(id.with("strip-gap"))
+            .exact_size(8.0)
+            .show_separator_line(false)
+            .frame(egui::Frame::NONE.fill(t.canvas))
+            .show(ui, |_| {});
+    }
 }
 
 #[cfg(test)]

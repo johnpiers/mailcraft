@@ -127,6 +127,8 @@ fn every_theme() -> Vec<(String, Tokens, bool)> {
                 if dark {
                     let name = format!("{} blue dark {}", accent.code(), if high { "high contrast" } else { "normal" });
                     all.push((name, Tokens::build_dark(super::DarkStyle::Blue, accent, high), high));
+                    let name = format!("{} slate dark {}", accent.code(), if high { "high contrast" } else { "normal" });
+                    all.push((name, Tokens::build_dark(super::DarkStyle::Slate, accent, high), high));
                 } else {
                     let name = format!("{} classic light {}", accent.code(), if high { "high contrast" } else { "normal" });
                     all.push((name, Tokens::build_classic(accent, None, high), high));
@@ -272,6 +274,10 @@ fn custom_accent_colours_meet_their_contrast() {
                     modes.push((
                         format!("custom {hex} blue dark {hc}"),
                         Tokens::build_dark_choice(super::DarkStyle::Blue, Accent::Custom, Some(c), high),
+                    ));
+                    modes.push((
+                        format!("custom {hex} slate dark {hc}"),
+                        Tokens::build_dark_choice(super::DarkStyle::Slate, Accent::Custom, Some(c), high),
                     ));
                 }
                 for (mode, t) in modes {
