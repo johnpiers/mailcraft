@@ -1676,6 +1676,38 @@ pub fn apply(ctx: &egui::Context, preference: egui::ThemePreference, choice: &Th
         o.fallback_theme = egui::Theme::Light;
         o.theme_preference = preference;
     });
+    window_frame(ctx, preference, choice);
+}
+
+/// Whether the main window's frame (its title strip and close button, drawn by the desktop or by
+/// the toolkit) is asked to be dark while the interface is Light: the Light theme's title bar is
+/// coloured, and a white strip above it looks empty where a dark one blends in.
+pub fn dark_frame_on_light(preference: egui::ThemePreference, choice: &ThemeChoice) -> bool {
+    preference == egui::ThemePreference::Light && choice.appearance == Appearance::Light && !choice.plain_bar && !choice.high_contrast
+}
+
+/// Set the main window's frame: egui follows the interface theme with it, except here, where it
+/// is left to us (and put back as soon as the case is over).
+fn window_frame(ctx: &egui::Context, preference: egui::ThemePreference, choice: &ThemeChoice) {
+    let dark = dark_frame_on_light(preference, choice);
+    ctx.options_mut(|o| o.sync_window_theme = !dark);
+    let slot = egui::Id::new("mailcraft_dark_frame_on_light");
+    let was = ctx.data(|d| d.get_temp::<bool>(slot)).unwrap_or(false);
+    ctx.data_mut(|d| d.insert_temp(slot, dark));
+    let theme = if dark {
+        Some(egui::SystemTheme::Dark)
+    } else if was {
+        Some(match preference {
+            egui::ThemePreference::Dark => egui::SystemTheme::Dark,
+            egui::ThemePreference::Light => egui::SystemTheme::Light,
+            egui::ThemePreference::System => egui::SystemTheme::SystemDefault,
+        })
+    } else {
+        None
+    };
+    if let Some(theme) = theme {
+        ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::SetTheme(theme));
+    }
 }
 
 /// egui's visuals for one of our palettes.

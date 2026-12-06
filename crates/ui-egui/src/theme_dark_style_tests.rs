@@ -278,3 +278,23 @@ fn the_light_theme_is_warm_paper_and_classic_light_stays_white() {
     let high = ThemeChoice { appearance: Appearance::Light, high_contrast: true, ..Default::default() }.palette().light;
     assert_eq!(high.ribbon, egui::Color32::WHITE);
 }
+
+/// The main window's frame is dark under the Light theme's coloured bar, and left to follow the
+/// interface otherwise (Classic Light, a plain bar, High contrast, Dark).
+#[test]
+fn the_window_frame_is_dark_only_under_the_light_themes_coloured_bar() {
+    use crate::theme::{Appearance, ThemeChoice, dark_frame_on_light};
+    let light = ThemeChoice { appearance: Appearance::Light, ..Default::default() };
+    let pref = |a: Appearance| a.preference(None);
+    assert!(dark_frame_on_light(pref(Appearance::Light), &light));
+    assert!(!dark_frame_on_light(pref(Appearance::Light), &ThemeChoice { plain_bar: true, ..light }));
+    assert!(!dark_frame_on_light(pref(Appearance::Light), &ThemeChoice { high_contrast: true, ..light }));
+    assert!(!dark_frame_on_light(pref(Appearance::ClassicLight), &ThemeChoice { appearance: Appearance::ClassicLight, ..light }));
+    assert!(!dark_frame_on_light(pref(Appearance::Dark), &ThemeChoice { appearance: Appearance::Dark, ..light }));
+    // egui's own sync is off only then.
+    let ctx = egui::Context::default();
+    crate::theme::apply(&ctx, pref(Appearance::Light), &light);
+    assert!(!ctx.options(|o| o.sync_window_theme));
+    crate::theme::apply(&ctx, pref(Appearance::Dark), &ThemeChoice { appearance: Appearance::Dark, ..light });
+    assert!(ctx.options(|o| o.sync_window_theme));
+}
