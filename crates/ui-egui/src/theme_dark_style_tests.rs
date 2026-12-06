@@ -152,8 +152,8 @@ fn the_slate_title_bar_is_a_shade_of_the_accent_and_its_text_reads() {
     }
 }
 
-/// Slate written as a theme file is drawn like the built-in Slate (apart from the coloured title
-/// bar, which a theme file does not set yet), in every accent, with high contrast on or off.
+/// Slate written as a theme file is drawn like the built-in Slate, in every accent, with high
+/// contrast on or off.
 #[test]
 fn a_theme_file_is_drawn_like_the_built_in_style_it_copies() {
     let theme = crate::theme::user_theme::UserTheme::parse(include_str!("theme/themes/slate.toml")).unwrap();
@@ -162,7 +162,8 @@ fn a_theme_file_is_drawn_like_the_built_in_style_it_copies() {
         let file = Tokens::build_user(&theme, accent, None, false);
         assert_eq!((file.canvas, file.surface, file.ribbon, file.text_dim), (built.canvas, built.surface, built.ribbon, built.text_dim));
         assert_eq!((file.accent, file.accent_text, file.on_accent, file.accent_soft), (built.accent, built.accent_text, built.on_accent, built.accent_soft));
-        assert_eq!(file.title_bar, built.canvas);
+        assert_eq!((file.title_bar, file.tab_strip), (built.title_bar, built.tab_strip));
+        assert_ne!(file.title_bar, file.canvas);
         // High contrast draws a theme as its base is drawn in high contrast.
         let hc = Tokens::build_user(&theme, accent, None, true);
         let blue = Tokens::build_dark(DarkStyle::Blue, accent, true);

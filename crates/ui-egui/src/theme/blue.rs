@@ -200,7 +200,15 @@ impl Tokens {
                 Rows::Slate => a.ink_on_slate(high_contrast, custom),
             },
         };
-        base.with_accent(ink)
+        let mut tokens = base.with_accent(ink);
+        // A theme that asks for it has the accent's shade for its title bar and tab strip, as
+        // Slate has; in high contrast they keep the window's colour.
+        if theme.accent_bar && !high_contrast {
+            let bar = slate_title_bar(tokens.accent, tokens.text);
+            tokens.title_bar = bar;
+            tokens.tab_strip = bar;
+        }
+        tokens
     }
 
     /// The dark palette in blue-tinted greys: one cool ramp, window to folder pane to list to

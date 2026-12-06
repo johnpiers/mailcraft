@@ -35,6 +35,9 @@ pub struct UserTheme {
     pub name: String,
     pub base: Base,
     pub accents: Rows,
+    /// The title bar and tab strip are a darker shade of the accent (see `Tokens::build_user`),
+    /// not the colours the file gives them.
+    pub accent_bar: bool,
     colours: Vec<(&'static str, Color32)>,
 }
 
@@ -122,7 +125,7 @@ impl UserTheme {
         let table: toml::Table = text.parse().map_err(|e: toml::de::Error| vec![format!("not valid TOML: {e}")])?;
         let mut problems = Vec::new();
         for key in table.keys() {
-            if !["name", "base", "accents", "colours"].contains(&key.as_str()) {
+            if !["name", "base", "accents", "accent_title_bar", "colours"].contains(&key.as_str()) {
                 problems.push(format!("unknown setting `{key}`"));
             }
         }
@@ -154,6 +157,14 @@ impl UserTheme {
                 Rows::Blue
             }
         };
+        let accent_bar = match table.get("accent_title_bar") {
+            None => false,
+            Some(toml::Value::Boolean(b)) => *b,
+            Some(_) => {
+                problems.push("`accent_title_bar` is true or false".into());
+                false
+            }
+        };
         let mut colours = Vec::new();
         match table.get("colours") {
             None => {}
@@ -171,7 +182,7 @@ impl UserTheme {
             }
             Some(_) => problems.push("`colours` is a table of `name = \"#rrggbb\"` lines".into()),
         }
-        if problems.is_empty() { Ok(UserTheme { name, base, accents, colours }) } else { Err(problems) }
+        if problems.is_empty() { Ok(UserTheme { name, base, accents, accent_bar, colours }) } else { Err(problems) }
     }
 
     /// The palette: the base with this theme's colours set, and the colours that follow from
@@ -426,6 +437,15 @@ mod tests {
         assert!(entry.contrast.iter().any(|p| p.starts_with("text on ribbon is")), "{:?}", entry.contrast);
         let note = entry.note.expect("a note for the picker");
         assert!(note.starts_with("Falls short of the contrast rules:") && note.contains("text on ribbon"), "{note}");
+    }
+
+    #[test]
+    fn the_title_bar_is_the_accents_only_when_the_file_asks() {
+        let bar = |text: &str| UserTheme::parse(text).map(|t| t.accent_bar);
+        assert_eq!(bar("name = \"A\"\n"), Ok(false));
+        assert_eq!(bar("name = \"A\"\naccent_title_bar = true\n"), Ok(true));
+        assert!(bar("name = \"A\"\naccent_title_bar = \"yes\"\n").is_err());
+        assert_eq!(bar(SLATE), Ok(true));
     }
 
     #[test]
