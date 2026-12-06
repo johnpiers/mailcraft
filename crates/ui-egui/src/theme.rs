@@ -528,6 +528,46 @@ impl Tokens {
         self.on_band_ink(fill, ink)
     }
 
+    /// The light palette with its whites and cool greys turned to a soft warm paper (a hint of
+    /// yellow), to cut the glare. The layers keep their order and their steps: window, then the
+    /// panes, then the sheets (ribbon, fields, menus). Not for Classic Light or High contrast.
+    pub fn warm(self) -> Tokens {
+        let window = c(0xEC, 0xE9, 0xE1);
+        let panel = c(0xF5, 0xF2, 0xEB);
+        let surface = c(0xF9, 0xF7, 0xF1);
+        let hover = c(0xE4, 0xE0, 0xD5);
+        Tokens {
+            title_bar: window,
+            tab_strip: window,
+            nav: window,
+            canvas: window,
+            status_bar: window,
+            lane: window,
+            panel,
+            backstage_column: panel,
+            surface,
+            ribbon: surface,
+            input: surface,
+            menu: surface,
+            ink_on_dark: surface,
+            border: c(0xDC, 0xD8, 0xCD),
+            border_strong: c(0xBC, 0xB7, 0xAA),
+            border_faint: c(0xE6, 0xE2, 0xD8),
+            rule: c(0xC8, 0xC3, 0xB6),
+            hover,
+            hover_subtle: hover.linear_multiply(0.6),
+            hover_nav: panel.lerp_to_gamma(hover, 0.7),
+            pressed: c(0xD6, 0xD1, 0xC4),
+            track: c(0xD6, 0xD1, 0xC4),
+            off_hours: c(0xF1, 0xEE, 0xE6),
+            selection_unfocused: c(0xEE, 0xEB, 0xE3),
+            pill_quiet: c(0xE7, 0xE3, 0xD9),
+            surface_sunken: surface.linear_multiply(0.55),
+            ribbon_edge: Stroke::new(1.0, c(0xDF, 0xDB, 0xD0)),
+            ..self
+        }
+    }
+
     /// The tokens for what is drawn on the coloured title bar and tab strip (see
     /// [`Tokens::with_accent_bar`]): in a light theme, white words and icons on the accent's
     /// shade; in a dark theme, whose words are light already, and on a plain bar, as they are.
@@ -702,6 +742,10 @@ impl ThemeChoice {
         let mut palette = Palette::for_choice(self.accent, self.custom, self.high_contrast, self.dark_style);
         // The coloured title bar: on unless turned off or in high contrast (and, in the dark, in a
         // theme file that says not).
+        // The light theme is a warm paper rather than white (Classic Light keeps its own look).
+        if !self.high_contrast {
+            palette.light = palette.light.warm();
+        }
         if !self.plain_bar && !self.high_contrast {
             if self.dark_style.coloured_bar() {
                 palette.dark = palette.dark.with_accent_bar();

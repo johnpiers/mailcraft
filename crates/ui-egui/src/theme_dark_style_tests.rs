@@ -175,7 +175,7 @@ fn the_light_themes_title_bar_is_a_shade_of_the_accent_under_white_text() {
     let ratio = |a: egui::Color32, b: egui::Color32| (lum(a).max(lum(b)) + 0.05) / (lum(a).min(lum(b)) + 0.05);
     for accent in [Accent::Blue, Accent::Teal, Accent::Violet, Accent::Graphite] {
         let choice = ThemeChoice { appearance: Appearance::Light, accent, ..Default::default() };
-        let plain_look = Tokens::build(false, accent, false);
+        let plain_look = Tokens::build(false, accent, false).warm();
         let t = choice.palette().light;
         assert_eq!(t.title_bar, t.tab_strip);
         assert_ne!(t.title_bar, plain_look.title_bar, "{accent:?}: the bar has the accent's shade");
@@ -258,4 +258,23 @@ fn the_coloured_title_bar_is_on_until_turned_off() {
     assert_eq!(saved["plainTitleBar"], true);
     let old: UiState = serde_json::from_value(json!({"theme": "dark"})).unwrap();
     assert!(!old.plain_title_bar, "a setting saved before this one has the coloured bar");
+}
+
+/// The Light theme is a soft warm paper, not white: the layers keep their order (window darker than
+/// the panes, those darker than the sheets) and the words keep their contrast. Classic Light stays
+/// white, and so does High contrast.
+#[test]
+fn the_light_theme_is_warm_paper_and_classic_light_stays_white() {
+    use crate::theme::{Appearance, ThemeChoice};
+    let sum = |c: egui::Color32| u32::from(c.r()) + u32::from(c.g()) + u32::from(c.b());
+    for accent in [Accent::Blue, Accent::Teal, Accent::Violet, Accent::Graphite] {
+        let l = ThemeChoice { appearance: Appearance::Light, accent, plain_bar: true, ..Default::default() }.palette().light;
+        assert!(sum(l.canvas) < sum(l.panel) && sum(l.panel) < sum(l.surface), "{accent:?}: layers out of order");
+        assert_ne!(l.ribbon, egui::Color32::WHITE, "{accent:?}: the ribbon is still white");
+        assert!(l.surface.r() > l.surface.b(), "{accent:?}: the paper has no warmth");
+    }
+    let classic = ThemeChoice { appearance: Appearance::ClassicLight, ..Default::default() }.palette().light;
+    assert_eq!(classic.ribbon, egui::Color32::WHITE);
+    let high = ThemeChoice { appearance: Appearance::Light, high_contrast: true, ..Default::default() }.palette().light;
+    assert_eq!(high.ribbon, egui::Color32::WHITE);
 }

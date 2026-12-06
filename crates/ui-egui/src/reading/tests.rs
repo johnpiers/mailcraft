@@ -1212,7 +1212,7 @@ fn a_light_page_scrolls_with_the_light_themes_bar() {
     harness.run_steps(30);
     let scroll = harness.ctx.global_style().spacing.scroll;
     let bar = rects(&harness).into_iter().filter(|r| page.contains_rect(r.rect) && r.rect.width() <= scroll.bar_width && r.fill.a() > 0);
-    let light = Tokens::light();
+    let light = Tokens::light().warm();
     assert_eq!(
         bar.map(|r| r.fill).collect::<std::collections::HashSet<_>>(),
         std::collections::HashSet::from([
@@ -1239,7 +1239,7 @@ fn rects(harness: &Window) -> Vec<egui::epaint::RectShape> {
 /// The light pages painted in the last frame: rectangles in the light theme's surface colour
 /// taller and wider than a block of a message.
 fn light_pages(harness: &Window) -> Vec<egui::Rect> {
-    let pages = rects(harness).into_iter().filter(|r| r.fill == Tokens::light().surface && r.rect.width() > 300.0 && r.rect.height() > 300.0);
+    let pages = rects(harness).into_iter().filter(|r| r.fill == Tokens::light().warm().surface && r.rect.width() > 300.0 && r.rect.height() > 300.0);
     pages.map(|r| r.rect).collect()
 }
 
