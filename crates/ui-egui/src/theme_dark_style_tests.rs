@@ -128,10 +128,11 @@ fn the_slate_style_is_a_lighter_blue_grey() {
     }
 }
 
-/// Slate's title bar and tab strip are the accent's own darker shade, with the text on them
-/// readable (4.5:1); the other styles, and Slate in high contrast, keep the window's colour.
+/// The coloured title bar: the title bar and tab strip are the accent's own darker shade, with the
+/// text on them readable (4.5:1), in every dark style; the owner can turn it off, and high
+/// contrast keeps the window's colour.
 #[test]
-fn the_slate_title_bar_is_a_shade_of_the_accent_and_its_text_reads() {
+fn the_title_bar_is_a_shade_of_the_accent_and_its_text_reads() {
     fn lum(c: egui::Color32) -> f32 {
         let channel = |v: u8| {
             let v = f32::from(v) / 255.0;
@@ -140,15 +141,22 @@ fn the_slate_title_bar_is_a_shade_of_the_accent_and_its_text_reads() {
         0.2126 * channel(c.r()) + 0.7152 * channel(c.g()) + 0.0722 * channel(c.b())
     }
     let ratio = |a: egui::Color32, b: egui::Color32| (lum(a).max(lum(b)) + 0.05) / (lum(a).min(lum(b)) + 0.05);
-    for accent in [Accent::Blue, Accent::Teal, Accent::Violet, Accent::Graphite] {
-        let t = Tokens::build_dark(DarkStyle::Slate, accent, false);
-        assert_eq!(t.title_bar, t.tab_strip);
-        assert_ne!(t.title_bar, t.canvas, "{accent:?}: the bar has the accent's shade");
-        assert!(ratio(t.text, t.title_bar) >= 4.5, "{accent:?}: text on the title bar is {:.2}", ratio(t.text, t.title_bar));
-        let hc = Tokens::build_dark(DarkStyle::Slate, accent, true);
-        assert_eq!(hc.title_bar, hc.canvas, "{accent:?}: high contrast keeps the window's colour");
-        let blue = Tokens::build_dark(DarkStyle::Blue, accent, false);
-        assert_eq!(blue.title_bar, blue.canvas, "{accent:?}: Blue grey is unchanged");
+    for style in DarkStyle::ALL {
+        for accent in [Accent::Blue, Accent::Teal, Accent::Violet, Accent::Graphite] {
+            let choice = crate::theme::ThemeChoice { appearance: crate::theme::Appearance::Dark, accent, dark_style: style, ..Default::default() };
+            let plain_look = Tokens::build_dark(style, accent, false);
+            let t = choice.palette().dark;
+            assert_eq!(t.title_bar, t.tab_strip);
+            assert_ne!(t.title_bar, plain_look.title_bar, "{style:?} {accent:?}: the bar has the accent's shade");
+            assert!(ratio(t.text, t.title_bar) >= 4.5, "{style:?} {accent:?}: text on the title bar is {:.2}", ratio(t.text, t.title_bar));
+            // Nothing but the bar changes.
+            assert_eq!((t.canvas, t.ribbon, t.surface), (plain_look.canvas, plain_look.ribbon, plain_look.surface));
+            // Turned off, it is the style's own colour; in high contrast it is the window's.
+            let off = crate::theme::ThemeChoice { plain_bar: true, ..choice }.palette().dark;
+            assert_eq!((off.title_bar, off.tab_strip), (plain_look.title_bar, plain_look.tab_strip));
+            let hc = crate::theme::ThemeChoice { high_contrast: true, ..choice }.palette().dark;
+            assert_eq!(hc.title_bar, hc.canvas, "{style:?} {accent:?}: high contrast keeps the window's colour");
+        }
     }
 }
 
@@ -158,8 +166,8 @@ fn the_slate_title_bar_is_a_shade_of_the_accent_and_its_text_reads() {
 fn a_theme_file_is_drawn_like_the_built_in_style_it_copies() {
     let theme = crate::theme::user_theme::UserTheme::parse(include_str!("theme/themes/slate.toml")).unwrap();
     for accent in [Accent::Blue, Accent::Teal, Accent::Violet, Accent::Graphite] {
-        let built = Tokens::build_dark(DarkStyle::Slate, accent, false);
-        let file = Tokens::build_user(&theme, accent, None, false);
+        let built = Tokens::build_dark(DarkStyle::Slate, accent, false).with_accent_bar();
+        let file = Tokens::build_user(&theme, accent, None, false).with_accent_bar();
         assert_eq!((file.canvas, file.surface, file.ribbon, file.text_dim), (built.canvas, built.surface, built.ribbon, built.text_dim));
         assert_eq!((file.accent, file.accent_text, file.on_accent, file.accent_soft), (built.accent, built.accent_text, built.on_accent, built.accent_soft));
         assert_eq!((file.title_bar, file.tab_strip), (built.title_bar, built.tab_strip));
@@ -172,4 +180,36 @@ fn a_theme_file_is_drawn_like_the_built_in_style_it_copies() {
     assert!(DarkStyle::all().starts_with(&DarkStyle::ALL));
     assert_eq!(DarkStyle::from_code("slate"), Some(DarkStyle::Slate));
     assert_eq!(DarkStyle::from_code("user:nothing-here"), None);
+}
+
+/// The coloured title bar is on by default, the command and the saved setting turn it off, and the
+/// window draws what was chosen.
+#[test]
+fn the_coloured_title_bar_is_on_until_turned_off() {
+    let mut a = app();
+    let ctx = egui::Context::default();
+    a.execute("ui.theme", json!({"value": "dark"})).unwrap();
+    let on = shown(&mut a, &ctx);
+    assert!(!a.ui.plain_title_bar);
+    assert_ne!(on.title_bar, on.canvas);
+    assert_eq!(on.title_bar, on.tab_strip);
+
+    assert_eq!(a.execute("ui.titleBar", json!({"coloured": false})).unwrap()["coloured"], false);
+    let off = shown(&mut a, &ctx);
+    assert!(a.ui.plain_title_bar);
+    assert_eq!((off.title_bar, off.tab_strip), (on.canvas, on.canvas).clone());
+    for junk in [json!({}), json!(null), json!({"coloured": "yes"}), json!({"on": true})] {
+        assert!(a.execute("ui.titleBar", junk).is_err());
+    }
+    assert!(a.ui.plain_title_bar);
+
+    a.execute("ui.titleBar", json!({"coloured": true})).unwrap();
+    a.execute("ui.highContrast", json!({"on": true})).unwrap();
+    let strong = shown(&mut a, &ctx);
+    assert_eq!(strong.title_bar, strong.canvas, "high contrast keeps the window's colour");
+
+    let saved: Value = serde_json::to_value(UiState { plain_title_bar: true, ..UiState::default() }).unwrap();
+    assert_eq!(saved["plainTitleBar"], true);
+    let old: UiState = serde_json::from_value(json!({"theme": "dark"})).unwrap();
+    assert!(!old.plain_title_bar, "a setting saved before this one has the coloured bar");
 }

@@ -669,12 +669,19 @@ pub struct ThemeChoice {
     pub high_contrast: bool,
     /// The greys of the dark theme (#1384).
     pub dark_style: DarkStyle,
+    /// The title bar and tab strip keep the window's colour instead of the accent's shade. (The
+    /// reverse of what the owner sees, so that the default, all fields off, is the coloured bar.)
+    pub plain_bar: bool,
 }
 
 impl ThemeChoice {
     /// The palette this choice shows: Classic Light has a light half of its own (#1203).
     pub fn palette(&self) -> Palette {
-        let palette = Palette::for_choice(self.accent, self.custom, self.high_contrast, self.dark_style);
+        let mut palette = Palette::for_choice(self.accent, self.custom, self.high_contrast, self.dark_style);
+        // The coloured title bar: on unless turned off, in high contrast, or in a theme that says not.
+        if !self.plain_bar && !self.high_contrast && self.dark_style.coloured_bar() {
+            palette.dark = palette.dark.with_accent_bar();
+        }
         match self.appearance {
             Appearance::ClassicLight => Palette { light: Tokens::build_classic(self.accent, self.custom, self.high_contrast), ..palette },
             Appearance::Light | Appearance::Dark | Appearance::System => palette,

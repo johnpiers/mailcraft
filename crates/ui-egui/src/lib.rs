@@ -976,6 +976,10 @@ pub struct UiState {
     /// High contrast: a stronger version of whichever theme is in use.
     #[serde(deserialize_with = "theme::lenient_bool")]
     pub high_contrast: bool,
+    /// File › Options › General › Coloured title bar, turned off: the title bar and the tabs under
+    /// it keep the window's colour (the default is the accent's shade; not in high contrast).
+    #[serde(deserialize_with = "theme::lenient_bool")]
+    pub plain_title_bar: bool,
     /// File › Options › General › Animations (#1183): as the system says, on or off.
     pub animations: motion::Motion,
     /// Desktop: the close button hides the window while mail and reminders keep running.
@@ -1149,6 +1153,7 @@ impl Default for UiState {
             ribbon_mode: ribbon::Mode::default(),
             theme: theme::Appearance::default(),
             high_contrast: false,
+            plain_title_bar: false,
             animations: motion::Motion::default(),
             close_to_tray: false,
             close_to_tray_notice_seen: false,
@@ -1304,6 +1309,7 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         r##"{"accent": "blue"|"teal"|"violet"|"graphite"|"custom"|"#rrggbb", "color"?: "#rrggbb"|[r, g, b]} — with "custom", "color" picks the colour of your own (without it, the one last picked is kept); "#rrggbb" as "accent" itself picks a custom colour straight away"##,
     ),
     ("ui.darkStyle", "Dark Theme Style", "File › Options", r#"{"value": "neutral"|"blue"|"slate"}"#),
+    ("ui.titleBar", "Coloured Title Bar", "File › Options", r#"{"coloured": true|false}"#),
     (
         "ui.lightMessages",
         "Messages on a Light Background",
@@ -3263,6 +3269,13 @@ impl MailApp {
                     Ok(json!({"on": on}))
                 }
                 None => Err("`on` is true or false".into()),
+            },
+            "ui.titleBar" => match p.get("coloured").and_then(Value::as_bool) {
+                Some(on) => {
+                    self.ui.plain_title_bar = !on;
+                    Ok(json!({"coloured": on}))
+                }
+                None => Err("`coloured` is true or false".into()),
             },
             "ui.accent" => {
                 // A colour of the owner's own: "accent": "custom" with "color", or "accent" as
@@ -5674,6 +5687,7 @@ impl MailApp {
             custom: self.ui.custom_accent,
             high_contrast: self.ui.high_contrast,
             dark_style: self.ui.dark_style,
+            plain_bar: self.ui.plain_title_bar,
         };
         if self.applied_theme != Some((preference, choice)) {
             theme::apply(ctx, preference, &choice);

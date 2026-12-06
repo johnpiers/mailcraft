@@ -962,6 +962,14 @@ fn options(app: &mut MailApp, ui: &mut Ui, t: &Tokens) {
     if ui.checkbox(&mut strong, tl!("High contrast")).on_hover_text(tl!("Stronger text and edges, in the light or the dark theme.")).changed() {
         let _ = app.run("ui.highContrast", json!({"on": strong}));
     }
+    let mut coloured = !app.ui.plain_title_bar;
+    if ui
+        .checkbox(&mut coloured, tl!("Coloured title bar"))
+        .on_hover_text(tl!("The title bar and the tabs under it take a shade of your accent colour. Not in high contrast."))
+        .changed()
+    {
+        let _ = app.run("ui.titleBar", json!({"coloured": coloured}));
+    }
     // The swatches wrap under the label in a narrow window rather than widening the page.
     ui.horizontal_wrapped(|ui| {
         let (r, _) = ui.allocate_exact_size(vec2(210.0, 24.0), Sense::hover());

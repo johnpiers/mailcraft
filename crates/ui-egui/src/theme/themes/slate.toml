@@ -10,13 +10,14 @@ base = "blue"
 accents = "slate"
 
 # The title bar and tab strip are a darker shade of the accent, with the text on them reading at
-# 4.6:1 or better. "true" or "false"; left out, they are the colours given below. High contrast
-# keeps them the window's colour.
+# 4.6:1 or better, unless the owner turns "Coloured title bar" off in Personalise. Left out this
+# is "true"; "false" keeps the colours given below for the bar whatever the owner chooses.
+# High contrast always keeps them the window's colour.
 accent_title_bar = true
 
 [colours]
 # The window: title bar, tab strip, module bar, status bar, and what shows between the panes.
-# (The title bar and tab strip are these colours unless accent_title_bar is true.)
+# (The title bar and tab strip are these colours when the coloured title bar is off.)
 title_bar = "#252A34"
 tab_strip = "#252A34"
 nav = "#252A34"

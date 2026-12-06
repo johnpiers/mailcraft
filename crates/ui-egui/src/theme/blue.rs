@@ -51,6 +51,15 @@ impl DarkStyle {
         }
     }
 
+    /// Whether the style has the coloured title bar when the owner has it on: every one does,
+    /// but for a theme file that says `accent_title_bar = false`.
+    pub fn coloured_bar(self) -> bool {
+        match self {
+            DarkStyle::User(i) => user_theme::registry().entries.get(usize::from(i)).is_none_or(|e| e.theme.accent_bar),
+            _ => true,
+        }
+    }
+
     /// What the picker says of a style of the owner's that falls short of the contrast rules.
     pub fn note(self) -> Option<&'static str> {
         match self {
@@ -169,15 +178,7 @@ impl Tokens {
                     a if slate => a.ink_on_slate(high_contrast, custom),
                     a => a.ink_on_blue(high_contrast, custom),
                 };
-                let mut tokens = base.with_accent(ink);
-                // Slate's title bar and tab strip are a darker shade of the accent, so the text on
-                // them reads; high contrast keeps the window's own colour.
-                if slate && !high_contrast {
-                    let bar = slate_title_bar(tokens.accent, tokens.text);
-                    tokens.title_bar = bar;
-                    tokens.tab_strip = bar;
-                }
-                tokens
+                base.with_accent(ink)
             }
         }
     }
@@ -200,15 +201,17 @@ impl Tokens {
                 Rows::Slate => a.ink_on_slate(high_contrast, custom),
             },
         };
-        let mut tokens = base.with_accent(ink);
-        // A theme that asks for it has the accent's shade for its title bar and tab strip, as
-        // Slate has; in high contrast they keep the window's colour.
-        if theme.accent_bar && !high_contrast {
-            let bar = slate_title_bar(tokens.accent, tokens.text);
-            tokens.title_bar = bar;
-            tokens.tab_strip = bar;
-        }
-        tokens
+        base.with_accent(ink)
+    }
+
+    /// The title bar and tab strip in a darker shade of the accent, so that the text on them
+    /// reads (4.6:1 or better). For a dark palette, whose text is light; not in high contrast,
+    /// which keeps the window's own colour (see [`ThemeChoice::palette`]).
+    pub fn with_accent_bar(mut self) -> Tokens {
+        let bar = slate_title_bar(self.accent, self.text);
+        self.title_bar = bar;
+        self.tab_strip = bar;
+        self
     }
 
     /// The dark palette in blue-tinted greys: one cool ramp, window to folder pane to list to

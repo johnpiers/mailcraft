@@ -35,8 +35,8 @@ pub struct UserTheme {
     pub name: String,
     pub base: Base,
     pub accents: Rows,
-    /// The title bar and tab strip are a darker shade of the accent (see `Tokens::build_user`),
-    /// not the colours the file gives them.
+    /// The title bar and tab strip are a darker shade of the accent when the owner has the coloured
+    /// title bar on (the default); false keeps the colours the file gives them.
     pub accent_bar: bool,
     colours: Vec<(&'static str, Color32)>,
 }
@@ -158,7 +158,7 @@ impl UserTheme {
             }
         };
         let accent_bar = match table.get("accent_title_bar") {
-            None => false,
+            None => true,
             Some(toml::Value::Boolean(b)) => *b,
             Some(_) => {
                 problems.push("`accent_title_bar` is true or false".into());
@@ -440,10 +440,10 @@ mod tests {
     }
 
     #[test]
-    fn the_title_bar_is_the_accents_only_when_the_file_asks() {
+    fn the_title_bar_is_the_accents_unless_the_file_says_not() {
         let bar = |text: &str| UserTheme::parse(text).map(|t| t.accent_bar);
-        assert_eq!(bar("name = \"A\"\n"), Ok(false));
-        assert_eq!(bar("name = \"A\"\naccent_title_bar = true\n"), Ok(true));
+        assert_eq!(bar("name = \"A\"\n"), Ok(true));
+        assert_eq!(bar("name = \"A\"\naccent_title_bar = false\n"), Ok(false));
         assert!(bar("name = \"A\"\naccent_title_bar = \"yes\"\n").is_err());
         assert_eq!(bar(SLATE), Ok(true));
     }
