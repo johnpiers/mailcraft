@@ -2859,7 +2859,7 @@ pub(crate) fn show_window(app: &mut MailApp, ui: &mut Ui, window: u64, tab: &mut
 /// The row of tabs, `current` the one in view, with Search commands at its right end; `id` names
 /// its panel. The tab clicked, and whether it was a double click.
 fn strip(app: &mut MailApp, ui: &mut Ui, tabs: &[&'static str], current: &str, id: egui::Id) -> Option<(&'static str, bool)> {
-    let t = Tokens::get(ui.ctx());
+    let t = Tokens::get(ui.ctx()).on_bar();
     let mut clicked = None;
     egui::Panel::top(id)
         .exact_size(TAB_H)
@@ -2923,8 +2923,8 @@ fn strip(app: &mut MailApp, ui: &mut Ui, tabs: &[&'static str], current: &str, i
                 if shown != fit::Search::Hidden {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         let resp = match shown {
-                            fit::Search::Named => widgets::icon_text_button(ui, "search", label, true),
-                            _ => widgets::icon_button(ui, "search", label, 16.0, true),
+                            fit::Search::Named => widgets::icon_text_button_in(ui, &t, "search", label, true),
+                            _ => widgets::icon_button_in(ui, &t, "search", label, 16.0, true),
                         };
                         app.hit.add("ribbonSearch", 0, resp.rect);
                         if resp.clicked() {

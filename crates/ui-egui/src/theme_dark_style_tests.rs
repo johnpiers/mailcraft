@@ -160,6 +160,52 @@ fn the_title_bar_is_a_shade_of_the_accent_and_its_text_reads() {
     }
 }
 
+/// The coloured title bar in the Light theme: the accent's shade with white text that reads, drawn
+/// on by `Tokens::on_bar`; off, in high contrast and in Classic Light it is the window's colour.
+#[test]
+fn the_light_themes_title_bar_is_a_shade_of_the_accent_under_white_text() {
+    use crate::theme::{Appearance, ThemeChoice};
+    fn lum(c: egui::Color32) -> f32 {
+        let channel = |v: u8| {
+            let v = f32::from(v) / 255.0;
+            if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
+        };
+        0.2126 * channel(c.r()) + 0.7152 * channel(c.g()) + 0.0722 * channel(c.b())
+    }
+    let ratio = |a: egui::Color32, b: egui::Color32| (lum(a).max(lum(b)) + 0.05) / (lum(a).min(lum(b)) + 0.05);
+    for accent in [Accent::Blue, Accent::Teal, Accent::Violet, Accent::Graphite] {
+        let choice = ThemeChoice { appearance: Appearance::Light, accent, ..Default::default() };
+        let plain_look = Tokens::build(false, accent, false);
+        let t = choice.palette().light;
+        assert_eq!(t.title_bar, t.tab_strip);
+        assert_ne!(t.title_bar, plain_look.title_bar, "{accent:?}: the bar has the accent's shade");
+        assert!(ratio(egui::Color32::WHITE, t.title_bar) >= 4.5, "{accent:?}: white on the bar is {:.2}", ratio(egui::Color32::WHITE, t.title_bar));
+        // What is drawn on the bar is white, and the rest of the window is as it was.
+        let on = t.on_bar();
+        assert_eq!((on.text, on.icon, on.accent_text), (egui::Color32::WHITE, egui::Color32::WHITE, egui::Color32::WHITE));
+        // A disabled button on the bar still shows.
+        assert!(ratio(on.text_disabled, t.title_bar) >= 3.0, "{accent:?}: disabled on the bar is {:.2}", ratio(on.text_disabled, t.title_bar));
+        assert_eq!((t.canvas, t.ribbon, t.surface, t.text), (plain_look.canvas, plain_look.ribbon, plain_look.surface, plain_look.text));
+        // Off, in high contrast, and in Classic Light, it is the window's colour and nothing is changed.
+        for other in [
+            ThemeChoice { plain_bar: true, ..choice },
+            ThemeChoice { high_contrast: true, ..choice },
+            ThemeChoice { appearance: Appearance::ClassicLight, ..choice },
+        ] {
+            let p = other.palette().light;
+            assert_eq!(p.title_bar, p.canvas);
+            assert_eq!(format!("{:?}", p.on_bar()), format!("{p:?}"));
+        }
+    }
+    // A dark palette's words are light already: only what is disabled is moved, so that it shows.
+    for accent in [Accent::Blue, Accent::Teal, Accent::Violet, Accent::Graphite] {
+        let dark = ThemeChoice { appearance: Appearance::Dark, accent, ..Default::default() }.palette().dark;
+        let on = dark.on_bar();
+        assert_eq!((on.text, on.icon, on.accent_text), (dark.text, dark.icon, dark.accent_text));
+        assert!(ratio(on.text_disabled, dark.title_bar) >= 3.0, "{accent:?}: disabled on the dark bar is {:.2}", ratio(on.text_disabled, dark.title_bar));
+    }
+}
+
 /// Slate written as a theme file is drawn like the built-in Slate, in every accent, with high
 /// contrast on or off.
 #[test]

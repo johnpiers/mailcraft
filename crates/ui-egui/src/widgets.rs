@@ -268,7 +268,11 @@ pub(crate) fn overlay_scroll_style(ui: &mut Ui, t: &Tokens) {
 
 /// A bare icon button (pane toolbars, the title bar). `true` on the frame it is clicked.
 pub fn icon_button(ui: &mut Ui, icon: &str, tip: &str, size: f32, enabled: bool) -> Response {
-    let t = Tokens::get(ui.ctx());
+    icon_button_in(ui, &Tokens::get(ui.ctx()), icon, tip, size, enabled)
+}
+
+/// [`icon_button`] in the colours `t` (the title bar's, say, when it is coloured).
+pub fn icon_button_in(ui: &mut Ui, t: &Tokens, icon: &str, tip: &str, size: f32, enabled: bool) -> Response {
     let (r, resp) = ui.allocate_exact_size(vec2(size + 8.0, size + 6.0), Sense::click());
     if resp.hovered() && enabled {
         ui.painter().rect_filled(r, 4.0, if resp.is_pointer_button_down_on() { t.pressed } else { t.hover });
@@ -285,7 +289,11 @@ pub(crate) fn icon_text_width(ui: &Ui, label: &str) -> f32 {
 
 /// An icon with a label beside it, as a flat button.
 pub fn icon_text_button(ui: &mut Ui, icon: &str, label: &str, enabled: bool) -> Response {
-    let t = Tokens::get(ui.ctx());
+    icon_text_button_in(ui, &Tokens::get(ui.ctx()), icon, label, enabled)
+}
+
+/// [`icon_text_button`] in the colours `t` (the tab row's, say, when it is coloured).
+pub fn icon_text_button_in(ui: &mut Ui, t: &Tokens, icon: &str, label: &str, enabled: bool) -> Response {
     let (r, resp) = ui.allocate_exact_size(vec2(icon_text_width(ui, label), 24.0), Sense::click());
     if resp.hovered() && enabled {
         ui.painter().rect_filled(r, 4.0, if resp.is_pointer_button_down_on() { t.pressed } else { t.hover });

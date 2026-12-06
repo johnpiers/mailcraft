@@ -525,6 +525,28 @@ impl Tokens {
     /// window's own colours `fill`.
     pub fn on_band(&self, fill: Color32) -> Tokens {
         let ink = if fill == self.accent { self.on_accent } else { self.text };
+        self.on_band_ink(fill, ink)
+    }
+
+    /// The tokens for what is drawn on the coloured title bar and tab strip (see
+    /// [`Tokens::with_accent_bar`]): in a light theme, white words and icons on the accent's
+    /// shade; in a dark theme, whose words are light already, and on a plain bar, as they are.
+    pub fn on_bar(&self) -> Tokens {
+        if self.title_bar == self.canvas {
+            return *self;
+        }
+        // What is disabled is a step from the bar toward the ink, so that it still shows (3:1).
+        let ink = if self.dark { self.text } else { Color32::WHITE };
+        let disabled = self.title_bar.lerp_to_gamma(ink, 0.78);
+        if self.dark {
+            Tokens { text_disabled: disabled, ..*self }
+        } else {
+            Tokens { text_disabled: disabled, ..self.on_band_ink(self.title_bar, ink) }
+        }
+    }
+
+    /// [`Tokens::on_band`] with the ink given.
+    fn on_band_ink(&self, fill: Color32, ink: Color32) -> Tokens {
         let step = |k: f32| fill.lerp_to_gamma(ink, k);
         let shade = |k: f32| fill.lerp_to_gamma(Tokens::away_from(ink), k);
         Tokens {
@@ -678,9 +700,14 @@ impl ThemeChoice {
     /// The palette this choice shows: Classic Light has a light half of its own (#1203).
     pub fn palette(&self) -> Palette {
         let mut palette = Palette::for_choice(self.accent, self.custom, self.high_contrast, self.dark_style);
-        // The coloured title bar: on unless turned off, in high contrast, or in a theme that says not.
-        if !self.plain_bar && !self.high_contrast && self.dark_style.coloured_bar() {
-            palette.dark = palette.dark.with_accent_bar();
+        // The coloured title bar: on unless turned off or in high contrast (and, in the dark, in a
+        // theme file that says not).
+        if !self.plain_bar && !self.high_contrast {
+            if self.dark_style.coloured_bar() {
+                palette.dark = palette.dark.with_accent_bar();
+            }
+            // (Classic Light has a look of its own, below, and no coloured bar.)
+            palette.light = palette.light.with_accent_bar();
         }
         match self.appearance {
             Appearance::ClassicLight => Palette { light: Tokens::build_classic(self.accent, self.custom, self.high_contrast), ..palette },

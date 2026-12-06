@@ -10,7 +10,7 @@ use crate::theme::{Tokens, TypeRung, medium, regular, semibold, text_width};
 use crate::{MailApp, icons};
 
 fn qat_button(ui: &mut Ui, app: &mut MailApp, icon: &str, tip: &str, id: &str) -> egui::Response {
-    let t = Tokens::get(ui.ctx());
+    let t = Tokens::get(ui.ctx()).on_bar();
     let enabled = app.enabled(id);
     let (r, resp) = ui.allocate_exact_size(vec2(QAT_BUTTON, QAT_BUTTON.min(ui.available_height())), Sense::click());
     if resp.hovered() && enabled {
@@ -44,7 +44,7 @@ fn report_pill(ui: &mut Ui, app: &mut MailApp, h: f32) {
 
 /// A rounded button of the title bar, with its icon and its label, that runs `id` by hand.
 fn pill(ui: &mut Ui, app: &mut MailApp, h: f32, icon: &str, label: &str, tip: &str, id: &str) {
-    let t = Tokens::get(ui.ctx());
+    let t = Tokens::get(ui.ctx()).on_bar();
     let font = medium(11.5);
     let w = ui.ctx().fonts_mut(|f| f.layout_no_wrap(label.to_string(), font.clone(), t.text).size().x);
     let (r, resp) = ui.allocate_exact_size(vec2(w + 34.0, h), Sense::click());

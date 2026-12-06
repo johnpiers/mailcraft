@@ -205,10 +205,12 @@ impl Tokens {
     }
 
     /// The title bar and tab strip in a darker shade of the accent, so that the text on them
-    /// reads (4.6:1 or better). For a dark palette, whose text is light; not in high contrast,
-    /// which keeps the window's own colour (see [`ThemeChoice::palette`]).
+    /// reads (4.6:1 or better): the palette's own text in a dark one, white in a light one (which
+    /// [`Tokens::on_bar`] draws on it). Not in high contrast, which keeps the window's own colour
+    /// (see [`ThemeChoice::palette`]).
     pub fn with_accent_bar(mut self) -> Tokens {
-        let bar = slate_title_bar(self.accent, self.text);
+        let ink = if self.dark { self.text } else { Color32::WHITE };
+        let bar = slate_title_bar(self.accent, ink);
         self.title_bar = bar;
         self.tab_strip = bar;
         self
